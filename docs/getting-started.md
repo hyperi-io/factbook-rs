@@ -83,7 +83,7 @@ Ok(())
 }
 ```
 
-The same verification applies as to a provider database: a published digest is checked where one exists, a body that turns out to be a login page is refused, and a refusal leaves the previous copy in place.
+The same verification applies as to a provider database: a published digest is checked where one exists, a body that turns out to be a login page is rejected, and a rejected file leaves the previous copy in place.
 
 Nothing about this half is specific to networks. The key is whatever column reaches a row, so a table keyed by product code works exactly the same way:
 
@@ -142,4 +142,4 @@ FACTBOOK_LIVE=1 cargo test --test live_provider -- --nocapture
 
 Without credentials that exercises DB-IP and both sapics sources. Setting `MAXMIND_ACCOUNT_ID`, `MAXMIND_LICENSE_KEY` or `IP_INFO_API_TOKEN` adds the provider each belongs to.
 
-Next, [data-sources.md](data-sources.md) says which source to pick and what each answers, [configuration.md](configuration.md) lists every key and its default, and [architecture.md](architecture.md) says why a refused download cannot damage a running service.
+Next, pick a source from [data-sources.md](data-sources.md) and set it with the keys in [configuration.md](configuration.md). To see how a bad download is kept away from a running service, read [architecture.md](architecture.md).

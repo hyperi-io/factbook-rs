@@ -67,7 +67,7 @@ something the crate can defend you against on its own.
 
 ## Out of Scope
 
-The following are generally out of scope:
+These are generally out of scope:
 
 - Social engineering or phishing attacks
 - Denial of service (DoS/DDoS) attacks

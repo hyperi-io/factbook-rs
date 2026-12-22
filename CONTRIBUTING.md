@@ -51,3 +51,51 @@ Pull requests that skip these get closed without review. Not personal. Reviewer 
 ## Licence
 
 Your contribution is licensed under this repository's LICENSE, the same terms everyone receives it under. Section D.6 of GitHub's Terms of Service says so for any licence, and section 5 of the Apache License 2.0 says it again for an Apache repository. There is no sign-off and no contributor agreement to sign.
+
+## Context
+
+### What this is
+
+factbook fetches reference data, verifies it and answers lookups from it, inside the Rust service that embeds it. It ships no data and starts no background task, so the service decides when to refresh.
+
+### Where things live
+
+The code splits along the two halves in [docs/architecture.md](docs/architecture.md):
+
+| Path | Holds |
+|---|---|
+| `src/geoip/download/` | Providers, transfers, checks and retry waits |
+| `src/geoip/enricher.rs` | The readers and the cache |
+| `src/geoip/refresh.rs` | Reopening a replaced database |
+| `src/table/` | Table sources: config, parsing, index and queries |
+| `src/secret.rs` | The redacted credential type |
+| `tests/data/` | Fixtures written by `scripts/make_fixtures.py` |
+| `docs/crate.md` | The crates.io page |
+
+A new provider is a row in `src/geoip/download/source.rs`.
+
+### Commands that test a change
+
+```sh
+hyperi-ci check              # format, clippy, audit and the test suite
+cargo test --all-features    # also compiles the README's examples
+cargo bench                  # lookup timings
+```
+
+The live provider tests report `ok` when they are skipped. Set `FACTBOOK_LIVE=1` to run them, and expect them to spend a provider's daily quota.
+
+### What tends to bite
+
+The rules the code relies on, and what breaks without them:
+
+| Don't | Do | Why |
+|---|---|---|
+| Write into a database file in place | Write a `.part` file and rename it | A mapped reader faults when its file changes |
+| Name `quick_cache` in a public signature | Keep it behind factbook's own types | It is 0.x, so its bumps would break consumers |
+| Format a credential into a URL or an error | Hold it as `Secret` and pass it to the request builder | A logged URL would carry it |
+| Test against a provider's endpoint | Serve the same response over loopback | Providers cap downloads per account |
+| Test one feature set | Build each feature alone too | Code behind one feature can use another's dependency |
+
+### Where this sits
+
+factbook depends on no other HyperI repository. Its CI is the reusable workflow in [hyperi-ci](https://github.com/hyperi-io/hyperi-ci).
