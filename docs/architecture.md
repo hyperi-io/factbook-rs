@@ -50,7 +50,7 @@ flowchart LR
 3. The `.part` file is verified, then renamed over the old copy. A file that fails a check is dropped and the old copy stays.
 4. `GeoIp::from_databases` opens the databases, on the heap or as a memory map. `Table::ensure` loads a table into memory.
 5. A lookup answers from the cache, and a miss reads the database. A table answers from its index.
-6. Your service calls `refresh_if_changed` on its own schedule. It reopens each database that was replaced, swaps the readers in one atomic store and clears the cache.
+6. Your service calls `refresh_if_changed` on its own schedule. It reopens each database that was replaced, swaps the readers in one atomic store and clears the cache. For a table it calls `Table::ensure` again and uses the one it returns.
 
 ## Components
 
@@ -86,7 +86,7 @@ The defaults are both halves and `metrics`. A download-only build has no databas
 
 ### Download checks
 
-Up to seven checks run in order before the rename. A check with nothing to test clears: no published digest, no declared length, or the floor or probe turned off.
+Up to seven checks run in order before the rename. They catch a broken file, never a well-formed wrong one. A check with nothing to test clears: no published digest, no declared length, or the floor or probe turned off.
 
 ```mermaid
 flowchart TB
@@ -171,11 +171,11 @@ flowchart LR
 
 *Figure 3. L4 Detail -- Database and table backing. Both database backings answer through the cache.* Up: [L3 Components -- factbook](architecture.md).
 
-A table has to be parsed to be used, so it can't be mapped, and its rows and index cost several times the file. The read fills memory, stops at the ceiling and releases what it took.
+A table has to be parsed to be used, so it can't be mapped, and its rows and index cost several times the file. The read stops at the ceiling and releases what it took.
 
 ### Cache
 
-- The key is an `IpAddr`, so `::1` and its long form are one entry and no string is hashed for a lookup.
+- The key is an `IpAddr`, so `::1` and its long form are one entry.
 - A hit returns an `Arc`, not a copy of the record.
 - An address the databases don't hold is cached too, so scan traffic stays off the database.
 - Private and reserved ranges have no answer, so they never reach the cache.
@@ -184,11 +184,11 @@ A table has to be parsed to be used, so it can't be mapped, and its rows and ind
 
 - A download is renamed into place, never written over the old file. A mapped reader keeps its old inode, and a reader opened midway never sees half of each build.
 - Checks run on the staged file and never at the destination. A bad file there would have a fresh modification time, and the freshness check would then keep it.
+- A cache sits in front of the database because a hit takes about 300 ns and a database read about 6 us (`benches/geoip_lookup.rs`, x86_64).
 - factbook starts no timer or thread. The schedule for `ensure_databases` and `refresh_if_changed` is your service's to set.
 - The reader picks its decoder from the schema named in the database's metadata. A pre-seeded file reads the same as a downloaded one, and every schema lands on the same flat record.
 - Fields the record has no type for land in `record.extra`, up to 512 fields and 64 KiB a record. A provider's extra fields arrive with no change to factbook, at the cost of a second decode on each cache miss. `CacheConfig::collect_extra_fields` turns that off.
 - The metrics features split on cost. Acquisition metrics run once per database per refresh, so they are on by default. Lookup metrics cost several times a cache hit, so you opt in.
-- A feature is declared once the code behind it exists, because one that changes nothing still pulls its dependencies into your build.
 
 ## Diagram map
 

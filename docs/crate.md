@@ -6,9 +6,9 @@
 
 # factbook
 
-A high-speed, self-maintaining fact enricher for data at scale. Point it at reference data and it fetches, verifies, indexes and serves it. You call it on your schedule, and it replaces what is stale with lookups still running.
+A self-maintaining fact enricher for data at scale. IP geolocation works with no account.
 
-IP geolocation is the batteries-included case, and it works with no account anywhere.
+factbook fetches reference data, verifies it, and answers lookups from it while the next copy arrives. You call it on your schedule.
 
 ## What it gives you
 

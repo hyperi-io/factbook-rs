@@ -128,6 +128,10 @@ index: prefix
 
 The column is found the same way `ip` finds one -- a conventional name (`prefix`, `network`, `cidr`, `range`, `subnet`) is preferred, and a source using none is sampled instead. Name it with `index: {column: ...}` when neither works.
 
+### Keeping a table current
+
+`Table::ensure` returns a new table each time. Call it on your own schedule and swap the result in, and keep the table you have when it returns an error.
+
 ### A table too big for memory
 
 A table source is a CSV or a JSON document, and holding one costs several times the file. For a table `resident_max_bytes` decides whether it loads at all. Past the ceiling the read stops, releases what it took, and `Table::ensure` returns `OverResidentCeiling`. Raise the ceiling, or point the source at less data.
@@ -140,7 +144,7 @@ There is no fallback. Serving an oversized source from a converted database isn'
 
 A CSV row of the wrong width is rejected, with the line number and both counts. A CSV states its width once, so a wrong row means an unquoted separator that would shift every later column without complaint.
 
-Ragged JSON widens the table instead of failing it. Objects with differing keys are ordinary in published feeds, and a key an object lacks is an absent cell rather than an error.
+A JSON source is one array of objects, `[{...}, {...}]`. Ragged JSON widens the table instead of failing it. Objects with differing keys are ordinary in published feeds, and a key an object lacks is an absent cell rather than an error.
 
 ## Bringing your own HTTP client
 
