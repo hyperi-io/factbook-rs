@@ -3,13 +3,15 @@
 factbook ships no data. Every source is fetched at runtime from its own
 publisher, and each publisher sets and states its own terms.
 
-This page points you at those terms. It does not summarise or interpret them --
+This page points you at those terms. It doesn't summarise or interpret them, so
 read them at the source and decide for yourself whether they suit your
 deployment.
 
 ## Where each publisher states its terms
 
-| source | published by | terms |
+One row a publisher and product line, because a paid line has its own terms:
+
+| Source | Publisher | Terms |
 |---|---|---|
 | DB-IP Lite City, DB-IP Lite ASN | DB-IP | <https://db-ip.com/db/lite.php> |
 | GeoLite2 City, GeoLite2 ASN | MaxMind | <https://www.maxmind.com/en/geolite/eula> |
@@ -36,7 +38,7 @@ for terms in source_terms(ProviderSelection::from(GeoIpProvider::DbIp)) {
 ```
 
 That call is generated from the same source table the downloader uses, so it
-cannot drift from what was actually fetched. This page can.
+can't drift from what was actually fetched. This page can.
 
 ## Sources you configure yourself
 

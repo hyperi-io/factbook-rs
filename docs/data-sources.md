@@ -12,15 +12,15 @@ Reference for choosing what factbook fetches. Every source below is modelled as 
 
 An unconfigured deployment gets **DB-IP Lite** for location and **sapics `origin-asn`** for networks.
 
-Measured over 200,000 uniformly drawn routable IPv4 addresses, on builds published by 2026-09-02, asking every database for every address:
+The share of 200,000 uniformly drawn routable IPv4 addresses each free database answered for, on the builds published when it was measured:
 
-| source | answers with an ASN | answers with a country |
-|---|---|---|
-| sapics `origin-asn` | **94.8%** | not published |
-| IPinfo Lite | 84.5% | 99.8% |
-| sapics `iptoasn-asn` | 84.3% | not published |
-| MaxMind GeoLite2 | 84.2% | 99.5% |
-| DB-IP Lite | 83.7% | **99.9%** |
+| Source | ASN [%] | Country [%] |
+|---|---:|---:|
+| sapics `origin-asn` | 94.8 | - |
+| IPinfo Lite | 84.5 | 99.8 |
+| sapics `iptoasn-asn` | 84.3 | - |
+| MaxMind GeoLite2 | 84.2 | 99.5 |
+| DB-IP Lite | 83.7 | 99.9 |
 
 `origin-asn` reaches ten points more of the address space than anything else in that field, MaxMind included, and DB-IP edges out both comparators on country. Neither asks for a signup.
 
@@ -32,21 +32,22 @@ Reproduce it with `scripts/coverage-bakeoff.py`, pointed at a directory of downl
 
 ## What each source publishes
 
-What each fills in a record, not what the upstream product sells:
+The record fields each provider fills, which can be fewer than its product sells:
 
-| provider | tier | location | network | credential |
-|---|---|---|---|---|
-| `db_ip` | free | country, continent, city, region, coordinates | ASN, operator name blank on every row | none |
-| `sapics_origin_asn` | free | -- | ASN, operator | none |
-| `sapics_ip_to_asn` | free | -- | ASN, registry handle | none |
-| `ip_info` | free | country, continent | ASN, operator, domain | token |
-| `max_mind` | free | country, continent, city, region, coordinates, timezone | ASN, operator | account ID + licence key |
-| `max_mind` | paid | as free | ASN, operator | account ID + licence key |
-| `custom` | -- | whatever you point it at | whatever you point it at | none |
+| Provider | Location | Network | Credential |
+|---|---|---|---|
+| `db_ip` | Country, continent, city, region, coordinates | ASN, operator name blank | - |
+| `sapics_origin_asn` | - | ASN, operator | - |
+| `sapics_ip_to_asn` | - | ASN, registry handle | - |
+| `ip_info` | Country, continent | ASN, operator, domain | Token |
+| `max_mind` | As `db_ip`, and timezone | ASN, operator | Account ID and licence key |
+| `custom` | Your file | Your file | - |
 
-**Do not name `db_ip` for the network half.** Its free ASN database is structurally valid and matches addresses, and its operator-name column is blank on every row. A staged database that resolves nothing for the field its kind exists to hold is refused, so `provider: db_ip` across both halves loses the ASN download on every attempt and no ASN database lands. Name each half instead -- `city: db_ip`, `asn: sapics_origin_asn` -- which is the default. That check needs the lookup half compiled in and `verify_content` left on. Without either, the database lands and every operator name reads empty.
+`max_mind` has a free and a paid tier, and both fill the same typed fields. The paid one adds the fields below. Every other provider is free.
 
-`sapics_origin_asn` names operators by their legal name where `sapics_ip_to_asn` uses the registry handle -- "Google LLC" against "GOOGLE". Prefer the former unless you are matching against registry data.
+**Don't name `db_ip` for the network half.** Its free ASN database is valid and matches addresses, but its operator-name column is blank on every row. factbook rejects a download that resolves nothing for the field it exists to hold, so with `provider: db_ip` across both halves no ASN download lands. Name each half, `city: db_ip` and `asn: sapics_origin_asn`, which is the default. Without the lookup half or with `verify_content` off, that check can't run and every operator name reads empty.
+
+`sapics_origin_asn` names operators by their legal name, "Google LLC". `sapics_ip_to_asn` uses the registry handle, "GOOGLE", which suits matching against registry data.
 
 IPinfo publishes one file carrying both halves, so one selection for location fills the network fields from the same file.
 
