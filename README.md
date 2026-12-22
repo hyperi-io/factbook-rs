@@ -1,5 +1,7 @@
 # factbook
 
+A self-maintaining fact enricher for data at scale. IP geolocation works with no account.
+
 <!-- BADGES:START -->
 [![Build Status](https://github.com/hyperi-io/factbook-rs/actions/workflows/ci.yml/badge.svg)](https://github.com/hyperi-io/factbook-rs/actions)
 [![Crates.io](https://img.shields.io/crates/v/factbook?logo=rust)](https://crates.io/crates/factbook)
@@ -14,19 +16,13 @@
 > enrichment table does a full traversal for a key that appears ten thousand
 > times a minute. Every service grows its own copy of all four.
 
-A high-speed, self-maintaining fact enricher for data at scale.
+factbook fetches reference data, verifies it, and answers lookups from it while the next copy arrives.
 
-Point it at reference data -- wherever it lives, in whatever shape it ships -- and it fetches, verifies, indexes and serves it, keeping itself current without anyone tending it. Your hot path gets a cached lookup in hundreds of nanoseconds against facts that were refreshed while it was running.
-
-**What people point it at:**
-
-- IP geolocation and reputation, the batteries-included case, with the providers modelled.
-- Fraud correlation: ASN, hosting and proxy side tables joined onto the event that needs scoring.
-- Telco BGP: prefix-to-origin and operator-name data at carrier granularity rather than the vanilla cyber view.
-- Defence telemetry streams: a reference table an operator names in their own config and fetches over their own link, no provider is implemented here.
-
-That last one is the point of the generic half: factbook does not need to know
-what your data means to keep it fresh and fast.
+- [Locates an address and names its network](https://github.com/hyperi-io/factbook-rs/blob/main/docs/data-sources.md) from free databases, with no signup.
+- Takes [MaxMind or IPinfo](https://github.com/hyperi-io/factbook-rs/blob/main/docs/data-sources.md) in their place when you have an account.
+- Serves [CSV and JSON tables you name](https://github.com/hyperi-io/factbook-rs/blob/main/docs/configuration.md#table-sources), by address, CIDR range or column.
+- [Checks every download](https://github.com/hyperi-io/factbook-rs/blob/main/docs/architecture.md#download-checks) and keeps the old copy when one fails.
+- [Answers a repeat lookup](https://github.com/hyperi-io/factbook-rs/blob/main/docs/architecture.md#cache) in hundreds of nanoseconds.
 
 ## Using it
 
@@ -36,8 +32,7 @@ cargo add factbook
 
 ### GeoIP, with no account anywhere
 
-The default. No credentials, no signup, nothing to configure -- factbook
-downloads what is missing or stale and opens it behind a cache:
+The default. factbook downloads what is missing or stale and opens it behind a cache:
 
 ```rust,no_run
 use factbook::geoip::{CacheConfig, GeoIp, GeoIpConfig, ensure_databases};
@@ -53,10 +48,16 @@ if let Some(record) = geoip.lookup("8.8.8.8".parse()?) {
 # }
 ```
 
-That takes DB-IP Lite for location and sapics `origin-asn` for networks, which
-between them answer for more of the address space than the free tier you need an
-account for. The measurements are in
-[docs/data-sources.md](https://github.com/hyperi-io/factbook-rs/blob/main/docs/data-sources.md).
+factbook starts no timer. To stay current, call `ensure_databases` and then `geoip.refresh_if_changed()` [on your own schedule](https://github.com/hyperi-io/factbook-rs/blob/main/docs/architecture.md#how-data-flows), and lookups carry on while the file is replaced.
+
+The default takes DB-IP Lite for location and sapics `origin-asn` for networks. Between them they answer for [more of the address space](https://github.com/hyperi-io/factbook-rs/blob/main/docs/data-sources.md) than MaxMind's free tier, which needs an account.
+
+### What people point it at
+
+- IP geolocation from the built-in providers, and reputation from a table you name.
+- Fraud correlation: ASN, hosting and proxy tables joined onto the event that needs scoring.
+- Telco BGP: prefix-to-origin and operator names at carrier granularity.
+- Defence telemetry: a reference table fetched over the operator's own link.
 
 ### GeoIP with a provider account
 
@@ -83,13 +84,9 @@ let databases = ensure_databases(&config).await?;
 # }
 ```
 
-Credentials are `Secret`: redacted in `Debug` and `Display`, never a process argument. The IPinfo token goes on as a query parameter added by the request builder, never into a URL string the crate logs. Supply credentials from your secrets layer. Call `factbook::geoip::validate` when your config loads, and a missing credential is reported by name, not as a rejected first fetch. Nothing calls it for you.
+Credentials are `Secret`: redacted in `Debug` and `Display`, never a process argument. The IPinfo token goes on as a query parameter added by the request builder, never into a URL string the crate logs. Supply credentials from your secrets layer. Call `factbook::geoip::validate` when your config loads, and a missing credential is reported by name before the first fetch. Nothing calls it for you.
 
-Provisioning and lookup stay separate calls rather than one convenience
-constructor, so a host that pre-seeds its databases or mounts them read-only
-skips the first line. A host running someone else's lookup engine -- a Vector
-process reading the MMDB itself, say -- takes the download half alone and pays
-for no reader:
+Provisioning and lookup are separate calls, so a service that pre-seeds its databases skips the first one. A service with a reader already, such as a Vector process, takes the download half alone:
 
 ```console
 cargo add factbook --no-default-features --features geoip-download
@@ -97,9 +94,7 @@ cargo add factbook --no-default-features --features geoip-download
 
 ### A source you name yourself
 
-Anything else. A source is data, not code -- a URL, a file name, an encoding,
-where the column names come from, and which key reaches a row. No closures, no
-type parameters, nothing that needs a recompile to add:
+A source is config: a URL, a file name, an encoding, where the column names come from, and which key reaches a row. Adding one needs no recompile:
 
 ```yaml
 url: https://example.net/networks.csv
@@ -130,9 +125,7 @@ if let Some(row) = table.get("13335") {
 # }
 ```
 
-**CSV and JSON**, raw or gzipped, indexed by an address, by a CIDR range, or by
-any column the data has. Column names come from the file by default, and from
-config for the headerless case that has no other answer:
+CSV and JSON, raw or gzipped, are indexed by an address, a CIDR range or any column. Column names come from the file, or from config for a file with no header:
 
 ```yaml
 format:
@@ -142,10 +135,9 @@ schema:
   named: [asn, name, country]
 ```
 
-Unknown keys are an error rather than a silent default, so a misspelt `indx` is
-caught when the config loads rather than at the first fetch.
+An unknown key is an error, so a misspelt `indx` is caught when the config loads.
 
-**One key, or several conditions.** Enrichment asks what is filed under a key, and `get` answers that in a hash lookup. A host with lookups arriving as condition objects asks something else -- the rows where every field matches at once -- and `find` takes the whole object. An equality on the indexed column still goes through the index rather than walking the table:
+`get` answers for one key with a hash lookup, and `get_by_address` for an address or CIDR table. `find` returns the rows where several conditions hold at once, and an exact match on the indexed column uses the index:
 
 ```rust
 use factbook::table::{Condition, Index, Query, Schema, Table, TableFormat};
@@ -170,34 +162,20 @@ for matched in table.find(Query::new(&conditions)) {
 # }
 ```
 
-Folded case, a wildcard value in the data that stands for "any", date ranges
-over a column holding dates, and a projection limiting which columns come back
-are settings on the query rather than four more methods.
-
-## How it works
-
-Four stages, and every source goes through the same ones: **acquire** over a link that may be slow or throttled, **verify** before anything becomes live data, **maintain** on the source's cadence, and **serve** from a reader behind a cache -- reading the database onto the heap when it fits under the configured ceiling, mapping it when it does not.
-
-A refused download never replaces a good database -- the file on disk keeps being served. A cache hit took about 300 ns against about 6 us for the database read behind it (`benches/geoip_lookup.rs`, 2026-11-01, x86_64), and private or reserved addresses never reach the cache at all.
-
-Why that ordering makes the memory map safe, and what the seven checks are: [docs/architecture.md](https://github.com/hyperi-io/factbook-rs/blob/main/docs/architecture.md).
+The query also takes folded case (which reads every row), a value in the data that stands for "any", date ranges and the columns to return.
 
 ## Documentation
 
-| Read | When |
-|---|---|
-| [getting-started](https://github.com/hyperi-io/factbook-rs/blob/main/docs/getting-started.md) | Adding factbook to something, or checking a build works |
-| [data-sources](https://github.com/hyperi-io/factbook-rs/blob/main/docs/data-sources.md) | Choosing what to fetch, or asking why the default is what it is |
-| [configuration](https://github.com/hyperi-io/factbook-rs/blob/main/docs/configuration.md) | Looking up a key, its type or its default |
-| [metrics](https://github.com/hyperi-io/factbook-rs/blob/main/docs/metrics.md) | Wiring up alerts, or asking what to watch |
-| [architecture](https://github.com/hyperi-io/factbook-rs/blob/main/docs/architecture.md) | Understanding how a refused download cannot damage a running service |
+- [Getting started](https://github.com/hyperi-io/factbook-rs/blob/main/docs/getting-started.md): from an empty project to a resolved address
+- [Data sources](https://github.com/hyperi-io/factbook-rs/blob/main/docs/data-sources.md): what each source fills in, and why the default is what it is
+- [Configuration](https://github.com/hyperi-io/factbook-rs/blob/main/docs/configuration.md): every key and its default
+- [Metrics](https://github.com/hyperi-io/factbook-rs/blob/main/docs/metrics.md): what to watch and alert on
+- [Architecture](https://github.com/hyperi-io/factbook-rs/blob/main/docs/architecture.md): how the parts fit, and why a bad download can't replace a good copy
 
-## Issues
+## Getting help
 
 Open bugs: [this repo](https://github.com/hyperi-io/factbook-rs/issues?q=is%3Aopen+is%3Aissue+type%3ABug+-label%3Abacklog+-label%3Anext-minor) | [whole DFE suite](https://github.com/search?type=issues&q=is%3Aopen+is%3Aissue+type%3ABug+-label%3Abacklog+-label%3Anext-minor+repo%3Ahyperi-io%2Fdfe-infra+repo%3Ahyperi-io%2Fdfe-docker+repo%3Ahyperi-io%2Fdfe-deploy+repo%3Ahyperi-io%2Fdfe-engine+repo%3Ahyperi-io%2Fdfe-loader+repo%3Ahyperi-io%2Fdfe-receiver+repo%3Ahyperi-io%2Fdfe-fetcher+repo%3Ahyperi-io%2Fdfe-archiver+repo%3Ahyperi-io%2Fdfe-transform-vrl+repo%3Ahyperi-io%2Fdfe-transform-vector+repo%3Ahyperi-io%2Fdfe-transform-elastic+repo%3Ahyperi-io%2Fdfe-ui+repo%3Ahyperi-io%2Fdfe-hyperdx+repo%3Ahyperi-io%2Fscalo-rs+repo%3Ahyperi-io%2Fscalo-py+repo%3Ahyperi-io%2Flogreducer+repo%3Ahyperi-io%2Fdfe-schemas+repo%3Ahyperi-io%2Fvector-vrl+repo%3Ahyperi-io%2Fculvert+repo%3Ahyperi-io%2Fdfe-clickhouse-rs+repo%3Ahyperi-io%2Ffactbook-rs)
 
-## Licence
+factbook ships no reference data. Each source you configure sets the terms for its data, and [SOURCES.md](https://github.com/hyperi-io/factbook-rs/blob/main/SOURCES.md) links to them.
 
-Apache-2.0. See `LICENSE`.
-
-factbook ships no reference data. It fetches at runtime from whichever source you configure, and each source sets the terms for its data. [SOURCES.md](https://github.com/hyperi-io/factbook-rs/blob/main/SOURCES.md) points at where each publisher states them.
+Licensed under [Apache-2.0](https://github.com/hyperi-io/factbook-rs/blob/main/LICENSE).
