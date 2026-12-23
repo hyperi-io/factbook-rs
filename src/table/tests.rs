@@ -580,6 +580,16 @@ async fn a_body_that_is_not_a_table_leaves_the_previous_file_in_place() {
 
     assert_eq!(table.len(), 2);
     assert_eq!(fs::read_to_string(&file).unwrap(), NETWORKS);
+
+    // With no copy to fall back on the error names the table's own format.
+    let empty = tempfile::tempdir().unwrap();
+    let err = Table::ensure(&source_at(&server, "networks.csv"), &auto(empty.path()))
+        .await
+        .unwrap_err();
+    assert!(
+        err.to_string().ends_with("did not deliver a CSV file"),
+        "{err}"
+    );
 }
 
 #[tokio::test]

@@ -257,6 +257,7 @@ fn probe(
     let reader = crate::geoip::enricher::open_reader(staged).map_err(|_| {
         GeoIpDownloadError::NotADatabase {
             url: dest.display().to_string(),
+            expected: format.name(),
         }
     })?;
 
