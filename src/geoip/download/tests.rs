@@ -1243,6 +1243,7 @@ fn a_refused_download_is_counted_apart_from_one_that_never_arrived() {
     let refused = [
         GeoIpDownloadError::NotADatabase {
             url: "https://example.invalid/db".into(),
+            expected: DatabaseFormat::Mmdb.name(),
         },
         GeoIpDownloadError::Undersized {
             path: "/tmp/db.mmdb".into(),

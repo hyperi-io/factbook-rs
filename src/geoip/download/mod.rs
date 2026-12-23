@@ -171,10 +171,12 @@ pub enum GeoIpDownloadError {
     },
 
     /// The bytes arrived with a success status but are not a database.
-    #[error("{url} did not deliver a MaxMind DB")]
+    #[error("{url} did not deliver a {expected} file")]
     NotADatabase {
         /// What was being fetched.
         url: String,
+        /// The format it should have held, as [`DatabaseFormat::name`] gives it.
+        expected: &'static str,
     },
 
     /// Another process is already fetching this database.

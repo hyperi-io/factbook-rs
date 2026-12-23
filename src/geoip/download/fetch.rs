@@ -1046,6 +1046,7 @@ fn materialise_guarded(
     if !holds_a_database(staged, format)? {
         return Err(GeoIpDownloadError::NotADatabase {
             url: dest.display().to_string(),
+            expected: format.name(),
         });
     }
 
