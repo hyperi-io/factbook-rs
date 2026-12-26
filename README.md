@@ -5,8 +5,8 @@ A self-maintaining fact enricher for data at scale. IP geolocation works with no
 <!-- BADGES:START -->
 [![Build Status](https://github.com/hyperi-io/factbook-rs/actions/workflows/ci.yml/badge.svg)](https://github.com/hyperi-io/factbook-rs/actions)
 [![Crates.io](https://img.shields.io/crates/v/factbook?logo=rust)](https://crates.io/crates/factbook)
+[![Licence](https://img.shields.io/github/license/hyperi-io/factbook-rs)](https://github.com/hyperi-io/factbook-rs/blob/main/LICENSE)
 [![docs.rs](https://img.shields.io/docsrs/factbook?logo=rust)](https://docs.rs/factbook)
-[![License](https://img.shields.io/badge/license-Apache--2.0-blue)](https://github.com/hyperi-io/factbook-rs/blob/main/LICENSE)
 <!-- BADGES:END -->
 
 > Reference data is rarely what a system is built for, and costs a surprising
